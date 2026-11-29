@@ -60,7 +60,7 @@ export function TemplateForm({ template, onClose, onSaved }: TemplateFormProps) 
   const [format, setFormat] = useState<Format>(initialFormat);
   const [durationMins, setDuration] = useState(template?.durationMins ?? 60);
   const [reportingMins, setReporting] = useState(template?.reportingMinsBeforeGame ?? 30);
-  const [cutoffHours, setCutoffHours] = useState(template?.cutoffHoursBeforeGame ?? 2);
+  const [cutoffHours, setCutoffHours] = useState(template?.cutoffHoursBeforeGame ?? 0);
   const [feeInRs, setFeeInRs] = useState(template?.feeInPaise ? String(template.feeInPaise / 100) : "");
   const [backoutFeeInRs, setBackoutFeeInRs] = useState(template?.backoutFeeInPaise ? String(template.backoutFeeInPaise / 100) : "");
   const [backoutPolicy, setBackoutPolicy] = useState(() => fromStored(template?.backoutPolicy));

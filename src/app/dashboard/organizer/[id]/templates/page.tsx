@@ -229,7 +229,7 @@ function templateToPayload(t: Template): Record<string, unknown> {
     defaultTimeOfDay: t.defaultTimeOfDay || "18:00",
     durationMins: t.durationMins ?? 60,
     reportingMinsBeforeGame: t.reportingMinsBeforeGame ?? 30,
-    cutoffHoursBeforeGame: t.cutoffHoursBeforeGame ?? 2,
+    cutoffHoursBeforeGame: t.cutoffHoursBeforeGame ?? 0,
     feeInPaise: t.feeInPaise ?? 0,
     backoutFeeInPaise: t.backoutFeeInPaise ?? 0,
     minPlayers: t.minPlayers ?? 0,

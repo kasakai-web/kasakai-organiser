@@ -243,7 +243,7 @@ export function OccurrenceEditModal({
           <label className="rec-ov-field">
             <span className="form-label">Cutoff (hrs before)</span>
             <input type="number" min={0} step={1} className="form-input" value={draft.cutoffHoursBeforeGame}
-              placeholder={numOrEmpty(sd.cutoffHoursBeforeGame) || "2"}
+              placeholder={numOrEmpty(sd.cutoffHoursBeforeGame) || "0"}
               onChange={(e) => setField("cutoffHoursBeforeGame", e.target.value)} />
           </label>
 
