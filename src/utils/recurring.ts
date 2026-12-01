@@ -134,6 +134,8 @@ export interface SeriesOccurrence {
   isExtra?: boolean;
   conflicts?: OccurrenceConflict[];
   blockedByConflict?: boolean;
+  // Set when KasaKai's limits on this organiser kept the game from being made; retried hourly.
+  heldByLimit?: string | null;
   skipReason?: string | null;
   cancelReason?: string | null;
 }

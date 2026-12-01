@@ -6,6 +6,7 @@
 // schedule's occurrence calendar. They share loaded state, so pausing a schedule
 // from the list and then opening it doesn't refetch the world.
 
+import { useOrgPermission } from "@/components/OrgPermissions";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 import { useAuthGuard } from "@/hooks/useAuthGuard";
@@ -31,6 +32,12 @@ const STATUS_CHIP: Record<RecurringSeries["status"], { label: string; cls: strin
 };
 
 export default function RecurringPage() {
+  // A new schedule makes games, so it needs Create games (on, under its cap) too.
+  const recurringPerm = useOrgPermission("templatesRecurring");
+  const createPerm = useOrgPermission("createGames");
+  const tmplPerm = !recurringPerm.on ? recurringPerm
+    : !createPerm.on || createPerm.atLimit ? { on: false, note: createPerm.on ? `Limit reached: ${createPerm.note}` : createPerm.note }
+    : recurringPerm;
   const routeParams = useParams<{ id?: string | string[] }>();
   const organiserId = Array.isArray(routeParams?.id) ? routeParams.id[0] : routeParams?.id;
 
@@ -90,11 +97,11 @@ export default function RecurringPage() {
     } catch { /* the toast from the failed action is enough */ }
   }, [active]);
 
-  const act = async (id: string, fn: () => Promise<unknown>, okTitle: string) => {
+  const act = async <T,>(id: string, fn: () => Promise<T>, okTitle: string | ((r: T) => string)) => {
     setBusy(id);
     try {
-      await fn();
-      showToast("success", okTitle);
+      const r = await fn();
+      showToast("success", typeof okTitle === "function" ? okTitle(r) : okTitle);
       await refreshList();
       if (active?._id === id) await refreshDetail();
     } catch (err) {
@@ -167,8 +174,9 @@ export default function RecurringPage() {
             Set a pattern once — games are created automatically a few days before each kick-off, never all at once.
           </p>
         </div>
-        <button className="btn-primary" onClick={() => { setActive(null); setView("new"); }}>
+        <button className="btn-primary" disabled={!tmplPerm.on} title={tmplPerm.note || undefined} onClick={() => { setActive(null); setView("new"); }}>
           <span className="btn-icon">+ </span>New Schedule
+          {!tmplPerm.on && <span style={{ display: "block", fontSize: 11, fontWeight: 500 }}>{tmplPerm.note}</span>}
         </button>
       </div>
 
@@ -181,7 +189,7 @@ export default function RecurringPage() {
           <div style={{ marginBottom: 18 }}>
             Got a weekly fixture? Set the pattern once and stop creating the same game every week.
           </div>
-          <button className="btn-primary" onClick={() => setView("new")}><span className="btn-icon">+ </span>New Schedule</button>
+          <button className="btn-primary" disabled={!tmplPerm.on} title={tmplPerm.note || undefined} onClick={() => setView("new")}><span className="btn-icon">+ </span>New Schedule</button>
         </div>
       ) : (
         <div className="rec-grid">
@@ -230,7 +238,7 @@ export default function RecurringPage() {
                     <button className="rec-action" disabled={isBusy} onClick={() => act(s._id, () => resumeSeries(s._id), "Schedule resumed")}>Resume</button>
                   ) : null}
                   {s.status === "active" && (
-                    <button className="rec-action" disabled={isBusy} onClick={() => act(s._id, () => generateNow(s._id), "Upcoming games generated")}>Generate now</button>
+                    <button className="rec-action" disabled={isBusy} onClick={() => act(s._id, () => generateNow(s._id), (r: { held?: number }) => (r?.held ? `Upcoming games generated; ${r.held} held by your limits` : "Upcoming games generated"))}>Generate now</button>
                   )}
                   <button className="rec-action" disabled={isBusy} onClick={() => act(s._id, () => duplicateSeries(s._id), "Schedule duplicated (paused)")}>Duplicate</button>
                   <button className="rec-action danger" disabled={isBusy} onClick={() => setConfirmEnd(s)}>End</button>
