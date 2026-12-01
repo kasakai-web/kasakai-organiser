@@ -128,6 +128,7 @@ export function SeriesDetail({ series, occurrences, organiserId, onRefresh, onEd
           {o.isCustomised && <span className="rec-occ-flag">customised</span>}
           {o.isExtra && <span className="rec-occ-flag">one-off</span>}
           {o.blockedByConflict && <span className="rec-occ-flag danger">held back</span>}
+          {o.heldByLimit && <span className="rec-occ-flag danger">held: limit reached</span>}
         </div>
 
         {clashes.length > 0 && (
@@ -137,6 +138,7 @@ export function SeriesDetail({ series, occurrences, organiserId, onRefresh, onEd
         )}
 
         {o.skipReason && <div className="rec-occ-reason">Reason: {o.skipReason}</div>}
+        {o.status === "planned" && o.heldByLimit && <div className="rec-occ-reason">{o.heldByLimit} It will be created once there is room.</div>}
 
         {!isPast && (
           <div className="rec-occ-actions">

@@ -51,7 +51,7 @@ interface GameFinance {
 interface FinanceSummary {
   totalRevenuePaise: number;
   totalRefundedPaise: number;
-  netRevenuePaise: number;
+  netRevenuePaise?: number; // left out when KasaKai hides the Net Revenue box
   totalPaidPlayers: number;
   totalPaidGuests: number;
   totalOrgFreeSlots: number;
@@ -211,7 +211,7 @@ export default function OrgFinancePage() {
                 {showNet && (
                   <div className="fin-hero-card fin-hero-net">
                     <div className="fin-hero-label">Net Revenue</div>
-                    <div className="fin-hero-val fin-col-green">{rs(summary.netRevenuePaise)}</div>
+                    <div className="fin-hero-val fin-col-green">{rs(summary.netRevenuePaise ?? 0)}</div>
                     <div className="fin-hero-sub">after refunds</div>
                   </div>
                 )}

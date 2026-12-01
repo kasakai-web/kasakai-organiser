@@ -97,11 +97,11 @@ export default function RecurringPage() {
     } catch { /* the toast from the failed action is enough */ }
   }, [active]);
 
-  const act = async (id: string, fn: () => Promise<unknown>, okTitle: string) => {
+  const act = async <T,>(id: string, fn: () => Promise<T>, okTitle: string | ((r: T) => string)) => {
     setBusy(id);
     try {
-      await fn();
-      showToast("success", okTitle);
+      const r = await fn();
+      showToast("success", typeof okTitle === "function" ? okTitle(r) : okTitle);
       await refreshList();
       if (active?._id === id) await refreshDetail();
     } catch (err) {
@@ -238,7 +238,7 @@ export default function RecurringPage() {
                     <button className="rec-action" disabled={isBusy} onClick={() => act(s._id, () => resumeSeries(s._id), "Schedule resumed")}>Resume</button>
                   ) : null}
                   {s.status === "active" && (
-                    <button className="rec-action" disabled={isBusy} onClick={() => act(s._id, () => generateNow(s._id), "Upcoming games generated")}>Generate now</button>
+                    <button className="rec-action" disabled={isBusy} onClick={() => act(s._id, () => generateNow(s._id), (r: { held?: number }) => (r?.held ? `Upcoming games generated; ${r.held} held by your limits` : "Upcoming games generated"))}>Generate now</button>
                   )}
                   <button className="rec-action" disabled={isBusy} onClick={() => act(s._id, () => duplicateSeries(s._id), "Schedule duplicated (paused)")}>Duplicate</button>
                   <button className="rec-action danger" disabled={isBusy} onClick={() => setConfirmEnd(s)}>End</button>
