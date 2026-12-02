@@ -22,6 +22,7 @@ import {
 import { fromStored, toPayload, describeForOrganiser, WINDOW_CHOICES, GRACE_CHOICES, choicesWith, switchUnit, clampPercent, type BackoutPolicy, type FeeUnit } from "@/utils/backoutPolicy";
 import { hostSlotsFromStored, hostSlotsToPayload, hostSlotsError, type HostSlotsForm } from "@/utils/hosts";
 import { AUTO_CANCEL_LABEL, AUTO_CONFIRM_LABEL, autoCancelHelper, autoConfirmHelper } from "@/utils/autoConfirm";
+import { defaultCheckTimes, isMorningKickoff } from "@/utils/checkins";
 import { HostSpotsFields } from "@/components/dashboard/HostSpotsFields";
 import { EarlyBirdFields, earlyBirdBlueprint, earlyBirdToPayload, type EarlyBirdRow } from "@/components/dashboard/EarlyBirdFields";
 
@@ -115,6 +116,25 @@ export function RecurringSeriesForm({ series, pivotOccurrenceId, onClose, onSave
   const [earlyBird, setEarlyBird] = useState<EarlyBirdRow[]>(() => earlyBirdBlueprint(d?.pricing));
   const [automationEnabled, setAutomationEnabled] = useState(d?.automationEnabled ?? false);
   const [autoConfirmOnMin, setAutoConfirmOnMin] = useState(d?.autoConfirmOnMin === true);
+  // Check-in times of day, IST. Off = the automatic rule picks them per game
+  // from its kickoff (the backend's deriveCheckIns), exactly as before.
+  const [customChecks, setCustomChecks] = useState<boolean>(!!(d?.firstCheckTime || d?.secondCheckTime));
+  const [firstCheckTime, setFirstCheckTime] = useState(
+    d?.firstCheckTime ?? defaultCheckTimes(series?.rule?.timeOfDay ?? "18:00").first
+  );
+  const [secondCheckTime, setSecondCheckTime] = useState(
+    d?.secondCheckTime ?? defaultCheckTimes(series?.rule?.timeOfDay ?? "18:00").second
+  );
+  // Turning the override on starts from what the automatic rule would pick for
+  // the CURRENT kickoff, not whatever it was when the form opened.
+  const toggleCustomChecks = (on: boolean) => {
+    if (on && !customChecks) {
+      const auto = defaultCheckTimes(timeOfDay);
+      setFirstCheckTime(auto.first);
+      setSecondCheckTime(auto.second);
+    }
+    setCustomChecks(on);
+  };
 
   const [notifyOnCreate, setNotifyOnCreate] = useState(series?.notifyOrganiser?.onCreate ?? true);
   const [notifyOnChange, setNotifyOnChange] = useState(series?.notifyOrganiser?.onChange ?? true);
@@ -192,6 +212,10 @@ export function RecurringSeriesForm({ series, pivotOccurrenceId, onClose, onSave
     setEarlyBird(earlyBirdBlueprint(t.pricing));
     setAutomationEnabled(!!t.automationEnabled);
     setAutoConfirmOnMin(t.autoConfirmOnMin === true);
+    const auto = defaultCheckTimes(t.defaultTimeOfDay ?? "18:00");
+    setCustomChecks(!!(t.firstCheckTime || t.secondCheckTime));
+    setFirstCheckTime(t.firstCheckTime ?? auto.first);
+    setSecondCheckTime(t.secondCheckTime ?? auto.second);
   };
 
   // The payload is assembled once and used for both preview and save, so the
@@ -242,6 +266,9 @@ export function RecurringSeriesForm({ series, pivotOccurrenceId, onClose, onSave
       pricing: earlyBirdToPayload(earlyBird),
       automationEnabled,
       autoConfirmOnMin,
+      // Sent as null when off so switching back to automatic actually clears them.
+      firstCheckTime: customChecks ? firstCheckTime : null,
+      secondCheckTime: customChecks ? secondCheckTime : null,
     },
   }), [
     name, freq, interval, weekdays, monthlyMode, dayOfMonth, nth, nthWeekday, timeOfDay,
@@ -250,6 +277,7 @@ export function RecurringSeriesForm({ series, pivotOccurrenceId, onClose, onSave
     notifyOnCancel, title, nameMode, titlePattern, visibility, requiresApproval, turf, format, durationMins,
     reportingMins, cutoffHours, feeInRs, backoutFeeInRs, backoutPolicy, minPlayers, totalSlots,
     organiserIsPlaying, acceptsPasses, autoTeamDistribution, autoSos, hostSlots, earlyBird, automationEnabled, autoConfirmOnMin,
+    customChecks, firstCheckTime, secondCheckTime,
   ]);
 
   // Debounced preview. Every keystroke in the rule would otherwise be a request,
@@ -307,6 +335,12 @@ export function RecurringSeriesForm({ series, pivotOccurrenceId, onClose, onSave
     else if (Number(minPlayers) > Number(totalSlots)) e.squad = "Minimum cannot exceed maximum";
     const hostErr = hostSlotsError(hostSlots, { feeRs: Number(feeInRs) || 0, totalSlots: Number(totalSlots) || slots, organiserIsPlaying });
     if (hostErr) e.hosts = hostErr;
+    if (customChecks) {
+      if (firstCheckTime >= secondCheckTime) e.checks = "Second check-in must be after the first";
+      // Same-day check-ins (any kickoff from 12pm) must land before kickoff, or
+      // every game would silently get no second check-in at all.
+      else if (!isMorningKickoff(timeOfDay) && secondCheckTime >= timeOfDay) e.checks = "Check-ins must be before kickoff";
+    }
     if (Object.keys(e).length > 0) { setErrors(e); return; }
 
     setErrors({});
@@ -741,6 +775,34 @@ export function RecurringSeriesForm({ series, pivotOccurrenceId, onClose, onSave
               <span className="toggle-label">{AUTO_CONFIRM_LABEL}</span>
             </label>
             <div className="field-hint">{autoConfirmHelper(autoConfirmOnMin)}</div>
+            <label className="toggle-row">
+              <input type="checkbox" className="toggle-checkbox" checked={customChecks} onChange={(ev) => toggleCustomChecks(ev.target.checked)} />
+              <span className="toggle-label">Set custom check-in times (else auto: 2h &amp; 1h before kickoff — 4h &amp; 2h for night games from 8pm, or 8pm/10pm the day before for morning games)</span>
+            </label>
+            {customChecks && (
+              <>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label"><span className="label-text">First check-in time</span></label>
+                    <select className="form-select" value={firstCheckTime} onChange={(ev) => setFirstCheckTime(ev.target.value)}>
+                      {TIME_SLOTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label"><span className="label-text">Second check-in time</span></label>
+                    <select className="form-select" value={secondCheckTime} onChange={(ev) => setSecondCheckTime(ev.target.value)}>
+                      {TIME_SLOTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div className="field-hint">
+                  {isMorningKickoff(timeOfDay)
+                    ? "Morning games: both check-ins are on the day before the game."
+                    : "Both check-ins are on the game day, before kickoff."}
+                </div>
+              </>
+            )}
+            {errors.checks && <div className="field-error">{errors.checks}</div>}
           </div>
 
           {/* ── Host spots ─────────────────────────────────────────── */}
