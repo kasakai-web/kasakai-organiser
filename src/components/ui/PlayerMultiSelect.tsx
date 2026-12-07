@@ -2,20 +2,119 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { buildApiUrl, getSession } from "@/utils/api";
+import { buildApiUrl, getSession, resolveImageUrl } from "@/utils/api";
 import "./PlayerMultiSelect.css";
 
 export interface PlayerOption {
   id: string;
   name: string;
+  /** Their photo, when they have one — two players called Rahul look alike as text. */
+  profileImage?: string | null;
+  /** A second line to tell people apart when there is no photo (masked phone, games). */
+  detail?: string;
 }
 
 type SearchResponse = {
   success?: boolean;
-  data?: Array<{ _id: string; name?: string }>;
+  data?: Array<{ _id: string; name?: string; profileImage?: string | null; phone?: string; totalGamesPlayed?: number }>;
 };
 
-const SEARCH_DEBOUNCE_MS = 300;
+const SEARCH_DEBOUNCE_MS = 200;
+// Answers already fetched, by search term, shared by every picker on the page:
+// a ratings table has two pickers per row, and an organiser typing "rah" into
+// the next row should not wait for the same answer again.
+const SEARCH_CACHE_TTL_MS = 2 * 60 * 1000;
+const searchCache = new Map<string, { at: number; results: PlayerOption[] }>();
+
+// Teammate lists already fetched, by the caller's key (one per player being
+// rated): the Play with and Play against pickers on a row ask for the same list,
+// and re-opening a picker should not wait for it again.
+const TEAMMATES_TTL_MS = 2 * 60 * 1000;
+const teammatesCache = new Map<string, { at: number; list: Promise<PlayerOption[]> }>();
+const loadTeammates = (key: string, load: () => Promise<PlayerOption[]>) => {
+  const hit = teammatesCache.get(key);
+  if (hit && Date.now() - hit.at < TEAMMATES_TTL_MS) return hit.list;
+  const list = load().catch((err) => { teammatesCache.delete(key); throw err; });
+  teammatesCache.set(key, { at: Date.now(), list });
+  return list;
+};
+
+const lastDigits = (phone?: string) => {
+  const d = (phone || "").replace(/\D/g, "");
+  return d.length >= 4 ? `••${d.slice(-4)}` : "";
+};
+
+const toOption = (p: NonNullable<SearchResponse["data"]>[number]): PlayerOption => ({
+  id: String(p._id),
+  name: p.name || "Unknown player",
+  profileImage: p.profileImage || null,
+  detail: [lastDigits(p.phone), p.totalGamesPlayed ? `${p.totalGamesPlayed} games` : ""].filter(Boolean).join(" · ") || undefined,
+});
+
+/**
+ * A small round photo, or the player's initials when there is none (or it
+ * fails). A photo is clickable and opens full size — the face sits inside the
+ * row's "add" button and the chip, so the click is stopped here and never
+ * reaches them: looking at someone must not pick them.
+ */
+function PlayerFace({ option, size, onZoom }: {
+  option: PlayerOption;
+  size: number;
+  onZoom?: (src: string, name: string) => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  const src = option.profileImage && !failed ? resolveImageUrl(option.profileImage) : "";
+  const initials = (option.name || "?").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const style = { width: size, height: size, fontSize: Math.round(size * 0.4) };
+  if (!src) return <span className="pms-face" style={style} aria-hidden="true">{initials}</span>;
+  const zoom = (e: React.SyntheticEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onZoom?.(src, option.name);
+  };
+  return (
+    <span
+      className={`pms-face${onZoom ? " zoomable" : ""}`}
+      style={style}
+      role={onZoom ? "button" : undefined}
+      tabIndex={onZoom ? 0 : undefined}
+      aria-label={onZoom ? `View ${option.name}'s photo` : undefined}
+      title={onZoom ? `View ${option.name}'s photo` : undefined}
+      onClick={onZoom ? zoom : undefined}
+      onKeyDown={onZoom ? (e) => { if (e.key === "Enter" || e.key === " ") zoom(e); } : undefined}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} />
+    </span>
+  );
+}
+
+/** The photo full size, over everything. Click anywhere or press Escape to close. */
+function PhotoZoom({ src, name, onClose, boxRef }: {
+  src: string;
+  name: string;
+  onClose: () => void;
+  boxRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  // Focus the overlay so Escape reaches IT — left on the menu's search box,
+  // Escape would close the menu and leave the photo up.
+  useEffect(() => { boxRef.current?.focus(); }, [boxRef]);
+  return (
+    <div
+      ref={boxRef}
+      className="pms-zoom"
+      role="dialog"
+      aria-label={`${name}'s photo`}
+      tabIndex={-1}
+      onClick={onClose}
+      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={name} />
+      <span className="pms-zoom-name">{name}</span>
+    </div>
+  );
+}
 const MIN_SEARCH_CHARS = 2;
 const MENU_HEIGHT = 300;
 const MENU_MIN_WIDTH = 240;
@@ -44,6 +143,7 @@ export function PlayerMultiSelect({
   selected,
   options = [],
   suggestions = [],
+  teammates,
   onToggle,
   remoteSearch = false,
   excludeIds = [],
@@ -57,6 +157,13 @@ export function PlayerMultiSelect({
   options?: PlayerOption[];
   /** Shown before anything is typed, when the full list is too big to hold. */
   suggestions?: PlayerOption[];
+  /**
+   * The people who have played alongside the player this picker is for, loaded
+   * when the menu first opens and listed FIRST, under their own heading —
+   * a pairing is between two people who have shared a pitch. `key` names the
+   * list (one per player) so both pickers on a row share one request.
+   */
+  teammates?: { key: string; load: () => Promise<PlayerOption[]> };
   onToggle: (option: PlayerOption) => void;
   remoteSearch?: boolean;
   excludeIds?: string[];
@@ -74,8 +181,30 @@ export function PlayerMultiSelect({
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const zoomRef = useRef<HTMLDivElement>(null);
+  const [zoomed, setZoomed] = useState<{ src: string; name: string } | null>(null);
+  const openZoom = (src: string, name: string) => setZoomed({ src, name });
 
   useEffect(() => setMounted(true), []);
+
+  const [mates, setMates] = useState<{ key: string; list: PlayerOption[] } | null>(null);
+  const [matesState, setMatesState] = useState<"idle" | "loading" | "failed">("idle");
+  const matesKey = teammates?.key;
+  // The loader is read through a ref: callers may hand a fresh function every
+  // render, and the KEY is what says which list this is.
+  const matesLoadRef = useRef(teammates?.load);
+  useEffect(() => { matesLoadRef.current = teammates?.load; });
+  const matesList = mates && mates.key === matesKey ? mates.list : null;
+  useEffect(() => {
+    const load = matesLoadRef.current;
+    if (!isOpen || !matesKey || !load || matesList) return;
+    let live = true;
+    setMatesState("loading");
+    loadTeammates(matesKey, load)
+      .then((list) => { if (live) { setMates({ key: matesKey, list }); setMatesState("idle"); } })
+      .catch(() => { if (live) setMatesState("failed"); });
+    return () => { live = false; };
+  }, [isOpen, matesKey, matesList]);
 
   const place = useCallback(() => {
     const el = triggerRef.current;
@@ -111,7 +240,7 @@ export function PlayerMultiSelect({
     if (!isOpen) return;
     const onDown = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (menuRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+      if (menuRef.current?.contains(target) || triggerRef.current?.contains(target) || zoomRef.current?.contains(target)) return;
       setIsOpen(false);
     };
     document.addEventListener("mousedown", onDown);
@@ -131,11 +260,21 @@ export function PlayerMultiSelect({
       return;
     }
 
+    const key = term.toLowerCase();
+    const cached = searchCache.get(key);
+    if (cached && Date.now() - cached.at < SEARCH_CACHE_TTL_MS) {
+      setResults(cached.results);
+      setSearching(false);
+      return;
+    }
+
     const controller = new AbortController();
+    // Shown at once, not after the debounce, so the list never looks finished
+    // while the wider search is still out.
+    setSearching(true);
     const timer = setTimeout(async () => {
       const { token } = getSession();
-      if (!token) return;
-      setSearching(true);
+      if (!token) { setSearching(false); return; }
       try {
         const res = await fetch(
           buildApiUrl(`/api/v1/organisers/search-players?q=${encodeURIComponent(term)}`),
@@ -143,7 +282,9 @@ export function PlayerMultiSelect({
         );
         const data: SearchResponse = await res.json();
         if (res.ok && data.success) {
-          setResults((data.data || []).map((p) => ({ id: String(p._id), name: p.name || "Unknown player" })));
+          const found = (data.data || []).map(toOption);
+          searchCache.set(key, { at: Date.now(), results: found });
+          setResults(found);
         }
       } catch {
         /* aborted or offline — leave the previous results alone */
@@ -164,18 +305,26 @@ export function PlayerMultiSelect({
 
   // Whatever the caller gave us, plus whatever the server found, deduped and
   // with anything already picked or ruled out taken away.
+  const mateIds = useMemo(() => new Set((matesList || []).map((m) => m.id)), [matesList]);
   const candidates = useMemo(() => {
-    const local = (options.length > 0 ? options : suggestions)
-      .filter((o) => !term || o.name.toLowerCase().includes(term));
+    const matches = (o: PlayerOption) => !term || o.name.toLowerCase().includes(term);
+    // Teammates lead; anyone else the caller offered follows.
+    const local = [...(matesList || []), ...(options.length > 0 ? options : suggestions)].filter(matches);
     const merged: PlayerOption[] = [];
     const seen = new Set<string>();
+    const remoteById = new Map(results.map((r) => [r.id, r]));
     for (const opt of [...local, ...results]) {
       if (seen.has(opt.id) || selectedIds.has(opt.id) || excluded.has(opt.id)) continue;
       seen.add(opt.id);
-      merged.push(opt);
+      const remote = remoteById.get(opt.id);
+      merged.push(remote && remote !== opt
+        ? { ...opt, profileImage: opt.profileImage || remote.profileImage, detail: opt.detail || remote.detail }
+        : opt);
     }
     return merged;
-  }, [options, suggestions, results, term, selectedIds, excluded]);
+  }, [matesList, options, suggestions, results, term, selectedIds, excluded]);
+  const firstMate  = candidates.findIndex((c) => mateIds.has(c.id));
+  const firstOther = mateIds.size > 0 ? candidates.findIndex((c) => !mateIds.has(c.id)) : -1;
 
   useEffect(() => { setHighlight(0); }, [term, isOpen]);
 
@@ -223,22 +372,37 @@ export function PlayerMultiSelect({
 
       <div className="pms-list">
         {candidates.length > 0 ? (
-          candidates.map((opt, i) => (
+          <>
+          {matesState === "loading" && !term && (
+            <div className="pms-searching">Finding who they&apos;ve played with…</div>
+          )}
+          {candidates.map((opt, i) => (
+            <React.Fragment key={opt.id}>
+            {i === firstMate && <div className="pms-section">Played with them</div>}
+            {i === firstOther && firstMate >= 0 && <div className="pms-section">Others</div>}
             <button
-              key={opt.id}
               type="button"
               className={`pms-option ${i === highlight ? "highlighted" : ""}`}
               onMouseEnter={() => setHighlight(i)}
               onClick={() => onToggle(opt)}
             >
-              <span className="pms-option-name">{opt.name}</span>
+              <PlayerFace option={opt} size={28} onZoom={openZoom} />
+              <span className="pms-option-text">
+                <span className="pms-option-name">{opt.name}</span>
+                {opt.detail && <span className="pms-option-detail">{opt.detail}</span>}
+              </span>
               <span className="pms-option-add">+</span>
             </button>
-          ))
+            </React.Fragment>
+          ))}
+          {searching && <div className="pms-searching">Searching all players…</div>}
+          </>
         ) : (
           <div className="pms-empty">
             {searching
               ? "Searching…"
+              : matesState === "loading" && !term
+                ? "Finding who they've played with…"
               : term
                 ? "No players found"
                 : remoteSearch
@@ -262,6 +426,7 @@ export function PlayerMultiSelect({
         <div className="pms-chips">
           {selected.map((opt) => (
             <span key={opt.id} className={`pms-chip ${tone}`}>
+              <PlayerFace option={opt} size={18} onZoom={openZoom} />
               <span className="pms-chip-name" title={opt.name}>{opt.name}</span>
               <button
                 type="button"
@@ -294,6 +459,10 @@ export function PlayerMultiSelect({
       </button>
 
       {mounted && isOpen && menu && createPortal(menu, document.body)}
+      {mounted && zoomed && createPortal(
+        <PhotoZoom src={zoomed.src} name={zoomed.name} boxRef={zoomRef} onClose={() => setZoomed(null)} />,
+        document.body,
+      )}
     </div>
   );
 }

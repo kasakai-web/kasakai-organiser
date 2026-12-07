@@ -9,6 +9,7 @@ import { PlayerMultiSelect, type PlayerOption } from "@/components/ui/PlayerMult
 import { Toast, useToast } from "@/components/ui/Toast";
 import {
   fetchRoster,
+  fetchTeammates,
   saveRating,
   type RatingPatch,
   type RosterQuery,
@@ -238,8 +239,24 @@ export default function PlayerRatingsPage() {
   // suggestions. Almost every pairing is between two of your own regulars, so
   // this is free and saves a search in the common case — anyone further afield
   // is still one keystroke away.
+  // Each row's picker leads with who that player has actually played with.
+  // The picker caches on `key`, so the Play with and Play against menus on a
+  // row share one request however often this object is rebuilt.
+  const teammatesFor = (playerId: string) => ({
+    key: `teammates:${playerId}`,
+    load: async (): Promise<PlayerOption[]> => (await fetchTeammates(playerId)).map((m) => ({
+      id: m.id,
+      name: m.name,
+      profileImage: m.profileImage,
+      detail: [
+        `${m.gamesTogether} game${m.gamesTogether === 1 ? "" : "s"} together`,
+        m.phoneLast4 ? `••${m.phoneLast4}` : "",
+      ].filter(Boolean).join(" · "),
+    })),
+  });
+
   const pairSuggestions: PlayerOption[] = useMemo(
-    () => rows.map((r) => ({ id: r.playerId, name: r.name })),
+    () => rows.map((r) => ({ id: r.playerId, name: r.name, profileImage: r.profileImage })),
     [rows]
   );
 
@@ -405,6 +422,7 @@ export default function PlayerRatingsPage() {
                           remoteSearch
                           disabled={saving}
                           suggestions={pairSuggestions}
+                          teammates={teammatesFor(row.playerId)}
                           selected={draft.playWith}
                           excludeIds={[row.playerId, ...draft.playAgainst.map((p) => p.id)]}
                           onToggle={(opt) => togglePick(row.playerId, "playWith", opt)}
@@ -417,6 +435,7 @@ export default function PlayerRatingsPage() {
                           remoteSearch
                           disabled={saving}
                           suggestions={pairSuggestions}
+                          teammates={teammatesFor(row.playerId)}
                           selected={draft.playAgainst}
                           excludeIds={[row.playerId, ...draft.playWith.map((p) => p.id)]}
                           onToggle={(opt) => togglePick(row.playerId, "playAgainst", opt)}

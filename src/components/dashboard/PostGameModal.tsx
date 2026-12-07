@@ -756,7 +756,7 @@ export function PostGameModal({ game, onClose, onDone }: Props) {
                             <PlayerDropdownSelect
                               variant="with"
                               selectedIds={r.playWith}
-                              options={otherAttended.map((p) => ({ id: p.player!._id, name: p.player!.name }))}
+                              options={otherAttended.map((p) => ({ id: p.player!._id, name: p.player!.name, profileImage: p.player!.profileImage }))}
                               onToggle={(targetId) => togglePlayerPreference(r.playerId, "playWith", targetId)}
                             />
                           </td>
@@ -764,7 +764,7 @@ export function PostGameModal({ game, onClose, onDone }: Props) {
                             <PlayerDropdownSelect
                               variant="against"
                               selectedIds={r.playAgainst}
-                              options={otherAttended.map((p) => ({ id: p.player!._id, name: p.player!.name }))}
+                              options={otherAttended.map((p) => ({ id: p.player!._id, name: p.player!.name, profileImage: p.player!.profileImage }))}
                               onToggle={(targetId) => togglePlayerPreference(r.playerId, "playAgainst", targetId)}
                             />
                           </td>
@@ -934,7 +934,7 @@ export function PostGameModal({ game, onClose, onDone }: Props) {
                                 <PlayerDropdownSelect
                                   variant="with"
                                   selectedIds={r.playWith}
-                                  options={otherAttended.map((p) => ({ id: p.player!._id, name: p.player!.name }))}
+                                  options={otherAttended.map((p) => ({ id: p.player!._id, name: p.player!.name, profileImage: p.player!.profileImage }))}
                                   onToggle={(targetId) => togglePlayerPreference(r.playerId, "playWith", targetId)}
                                 />
                               </div>
@@ -943,7 +943,7 @@ export function PostGameModal({ game, onClose, onDone }: Props) {
                                 <PlayerDropdownSelect
                                   variant="against"
                                   selectedIds={r.playAgainst}
-                                  options={otherAttended.map((p) => ({ id: p.player!._id, name: p.player!.name }))}
+                                  options={otherAttended.map((p) => ({ id: p.player!._id, name: p.player!.name, profileImage: p.player!.profileImage }))}
                                   onToggle={(targetId) => togglePlayerPreference(r.playerId, "playAgainst", targetId)}
                                 />
                               </div>
