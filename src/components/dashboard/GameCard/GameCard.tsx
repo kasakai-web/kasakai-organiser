@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./GameCard.css";
-import {Lock,Calendar,Star,Clock,MapPin,Users,Trophy,CheckCircle2,Timer,ChevronDown,Pencil,RefreshCw,TriangleAlert,Undo2,CircleCheck,CircleX,CircleCheckBig, UserPlus,History,Award,Repeat,} from "lucide-react";
+import {Lock,Calendar,Star,Clock,MapPin,Users,Trophy,CheckCircle2,Timer,ChevronDown,Pencil,RefreshCw,TriangleAlert,Undo2,CircleCheck,CircleX,CircleCheckBig, UserPlus,History,Award,Repeat,Zap,} from "lucide-react";
 import { filledCount } from "@/utils/playerCount";
 import type { HostInfo } from "@/utils/hosts";
 import { CopyGameLinkButton } from "@/components/dashboard/CopyGameLinkButton";
@@ -140,6 +140,58 @@ function GameCard({game,variant = "upcoming",isMenuOpen,onToggleMenu,onPlayers,o
   const hasSosHistoryEntry = sosSends > 0 || (game.autoSosState?.waves?.length ?? 0) > 0;
 
   const isClosed = ["completed", "cancelled"].includes(game.status);
+
+  // The automations switched ON for this game, as tags — plus what each one is
+  // doing right now. Confirm, cancel and SOS all hang off the two check-ins and
+  // do nothing without both, so a switch that is on but cannot act says so
+  // rather than reading as working.
+  const hasCheckIns = Boolean(game.lifecycle?.firstCheckAt && game.lifecycle?.secondCheckAt);
+  const needsCheckIns = " — but it needs both check-in times set, so it won't run";
+  const automationTags: { key: string; label: string; tone: "on" | "warn" | "bad" | "off"; hint: string }[] = [];
+  if (game.lifecycle?.autoConfirmOnMin === true) {
+    automationTags.push(
+      game.status === "confirmed"
+        ? { key: "confirm", label: "Auto-confirm · done", tone: "off", hint: "Auto-confirm at minimum was on — the game is confirmed now" }
+        : hasCheckIns
+          ? { key: "confirm", label: "Auto-confirm", tone: "on", hint: "Confirms by itself from the 1st check-in, the moment the minimum players are in" }
+          : { key: "confirm", label: "Auto-confirm ⚠", tone: "warn", hint: `Auto-confirm at minimum is on${needsCheckIns}` }
+    );
+  }
+  if (game.lifecycle?.automationEnabled === true) {
+    automationTags.push(
+      game.lifecycle?.secondCheckDoneAt
+        ? { key: "cancel", label: "Auto-cancel · passed", tone: "off", hint: "Auto-cancel was on — the 2nd check-in has passed and the game survived it" }
+        : hasCheckIns
+          ? { key: "cancel", label: "Auto-cancel", tone: "on", hint: "Cancels and refunds everyone at the 2nd check-in if the game is below every playable minimum" }
+          : { key: "cancel", label: "Auto-cancel ⚠", tone: "warn", hint: `Auto-cancel is on${needsCheckIns}` }
+    );
+  }
+  if (game.autoTeamDistribution !== false) {
+    const at = game.autoTeams || {};
+    const announced = Boolean(game.publishedTeamSheet || at.sentAt);
+    automationTags.push(
+      at.failedAt && at.failReason
+        ? { key: "teams", label: "Auto teams · failed", tone: "bad", hint: `Teams couldn't be sent automatically: ${at.failReason}. It retries every 10 minutes.` }
+        : announced && !game.teamsPublished && !at.awaitingPublish
+          ? { key: "teams", label: "Auto teams · paused", tone: "warn", hint: "The teams were changed after they went out and the change isn't published — automatic updates wait until you publish or go back" }
+          : at.promptedAt && !announced
+            ? { key: "teams", label: "Auto teams · your call", tone: "warn", hint: "The last call came below the minimum, so the teams weren't sent — open Players to send them with whoever is in" }
+            : announced
+              ? { key: "teams", label: "Auto teams · sent", tone: "on", hint: "Teams have gone out; later joins and leaves are handled automatically" }
+              : { key: "teams", label: "Auto teams", tone: "on", hint: "Builds and sends the teams by itself once the game is confirmed and full, or at the last call" }
+    );
+  }
+  if (game.autoSos === true) {
+    const waves = (game.autoSosState?.waves || []).filter((w: any) => w.status === "sent").length;
+    automationTags.push(
+      hasCheckIns
+        ? {
+            key: "sos", label: waves > 0 ? `Auto SOS · ${waves} sent` : "Auto SOS", tone: "on",
+            hint: `Sends SOS to relevant players while the game is below its minimum${waves > 0 ? ` — ${waves} wave${waves === 1 ? "" : "s"} sent so far` : ""}`,
+          }
+        : { key: "sos", label: "Auto SOS ⚠", tone: "warn", hint: `Automatic SOS is on${needsCheckIns}` }
+    );
+  }
   // Every live game can be invited to — public games are browsable AND invitable,
   // so the entry (invite + manage link + requests) is offered until the game closes.
   const showInvite = !isClosed;
@@ -314,6 +366,25 @@ function GameCard({game,variant = "upcoming",isMenuOpen,onToggleMenu,onPlayers,o
                 </span>
               </div>
             )}
+
+          {!isPast && !isClosed && (
+            <div className="detail-row automation-row" title="What KasaKai does on its own for this game. Change these by editing the game.">
+              <Zap size={15} />
+              <span className="automation-chips">
+                {automationTags.length === 0 ? (
+                  <span className="auto-chip off" title="Nothing runs by itself on this game — every step is yours">
+                    No automation
+                  </span>
+                ) : (
+                  automationTags.map((a) => (
+                    <span key={a.key} className={`auto-chip ${a.tone}`} title={a.hint}>
+                      {a.label}
+                    </span>
+                  ))
+                )}
+              </span>
+            </div>
+          )}
 
           {hostLine && (
             <div className="detail-row" title="Host spots and who is running this game on the day">

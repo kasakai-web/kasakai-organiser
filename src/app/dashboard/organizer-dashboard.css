@@ -2149,6 +2149,35 @@
 .pdm-empty-btn.primary { background: #c8ff3e; border-color: #c8ff3e; color: #0c0c0c; }
 .pdm-empty-btn:disabled { opacity: .6; cursor: wait; }
 
+/* ── PDM phone: the whole sheet scrolls as one ──────────────────────
+   On a desktop the header, banners, stats and tabs stay put above an
+   inner scrolling list. On a phone that leaves the list a sliver at the
+   bottom as soon as a banner shows (the "teams paused" one alone is
+   ~250px), so there the banners and stats scroll away with the list,
+   the tab bar pins to the top and Close pins to the bottom. */
+@media (max-width: 640px) {
+  .pdm-modal { overflow-y: auto; overscroll-behavior: contain; }
+  .pdm-modal > * { flex-shrink: 0; }
+  .pdm-modal .pdm-cards-scroll {
+    flex: none;
+    overflow: visible;
+    min-height: 40dvh;
+  }
+  .pdm-modal .pdm-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #101012;
+  }
+  .pdm-modal .modal-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    background: #101012;
+    padding: 10px 14px;
+  }
+}
+
 @media (max-width: 480px) {
   .pdm-tabs { padding: 0 8px; }
   .pdm-tab { padding: 10px 9px 9px; font-size: 12px; gap: 5px; }

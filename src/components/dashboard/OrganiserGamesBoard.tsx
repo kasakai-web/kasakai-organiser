@@ -54,8 +54,9 @@ function organiserNamesOf(game: any): Map<string, string> {
 export type GamesView = "upcoming" | "past";
 
 // How many games the server sends per page. Both views are paged server-side,
-// filters included — see getOrganiserGames.
-const PAGE_SIZE = 20;
+// filters included — see getOrganiserGames. Small on purpose: a game card
+// carries its whole roster, so ten is what a phone can paint without a stall.
+const PAGE_SIZE = 10;
 
 // "2h ago" for the SOS log — an organiser about to send again is asking how long
 // ago the last ask went out, not the wall-clock time it happened.
@@ -254,6 +255,9 @@ export default function OrganiserGamesBoard({ view }: { view: GamesView }) {
   const [scopeSeries, setScopeSeries]     = useState<{ _id: string; name: string; status?: string }[]>([]);
   const [refiltering, setRefiltering] = useState(false);
   const [loadingMore, setLoadingMore]   = useState(false);
+  // A page that failed to load stops the scroll from asking again (it would
+  // retry, and toast, in a loop); the Show more button still works.
+  const [autoLoadPaused, setAutoLoadPaused] = useState(false);
   const loadingMoreRef = useRef(false);
   // Games the decision pop-up may need, sent by the server apart from the page
   // (null = an older backend that sends none; the pop-up then reads the page).
@@ -420,13 +424,15 @@ export default function OrganiserGamesBoard({ view }: { view: GamesView }) {
       const res  = await fetchWithLocalFallback(buildApiUrl(scopeUrl(nextPage)), { headers: { Authorization: `Bearer ${token}` } });
       const data = await res.json();
       if (seq !== fetchSeqRef.current) return;
-      if (!res.ok || !data.success) { showToast("error", data.message || "Couldn't load more events"); return; }
+      if (!res.ok || !data.success) { setAutoLoadPaused(true); showToast("error", data.message || "Couldn't load more events"); return; }
+      setAutoLoadPaused(false);
       pagesLoadedRef.current = nextPage;
       setGames((prev) => dedupeById([...prev, ...(data.data || [])]));
       setScopeCounts(data.counts ?? null);
       setPaging({ hasMore: !!data.hasMore, total: data.total ?? 0 });
       if (Array.isArray(data.alerts)) setAlertGames(data.alerts);
     } catch {
+      setAutoLoadPaused(true);
       showToast("error", "Couldn't load more events. Please try again.");
     } finally {
       loadingMoreRef.current = false;
@@ -439,22 +445,15 @@ export default function OrganiserGamesBoard({ view }: { view: GamesView }) {
     if (listQueryRef.current === listQuery) return;
     listQueryRef.current = listQuery;
     pagesLoadedRef.current = 1;
+    setAutoLoadPaused(false);
     setRefiltering(true);
     fetchGames({ silent: true, force: true });
   }, [listQuery, fetchGames]);
 
-  // Scrolling near the end of the list reveals the next page. A callback ref,
-  // so the observer re-attaches when the sentinel actually mounts.
+  // The end-of-list sentinel (a callback ref, so the observer below re-attaches
+  // when it actually mounts). The observer itself sits after the list is built,
+  // because what reaching the end does depends on the visible window.
   const [sentinel, sentinelRef] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!sentinel || !hasMorePage || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => { if (entries.some((e) => e.isIntersecting)) loadMore(); },
-      { rootMargin: "400px 0px" },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [sentinel, hasMorePage, loadMore]);
 
   // Silently re-fetch and update selectedGame (used by modal refresh)
   const refreshSelectedGame = useCallback(async (silent = false) => {
@@ -1075,6 +1074,52 @@ export default function OrganiserGamesBoard({ view }: { view: GamesView }) {
         hasMore: plannedOnly ? false : hasMorePage,
       })
     : [];
+
+  // Upcoming shows PAGE_SIZE CARDS at a time — live and planned together.
+  // Planned games all arrive at once and are slotted between the live ones, so
+  // paging the live games alone put 10 live plus every planned game in between
+  // on screen. The window is what the organiser sees; live pages are fetched
+  // behind it only when it runs past what is loaded. Past has no planned games,
+  // so there a server page IS the window. A filter or sort change is a new
+  // list and starts again at one window (keyed, so no reset effect).
+  const windowKey = `${view}|${listQuery}|${showKind}|${filterStatus}|${sortBy}`;
+  const [itemWindow, setItemWindow] = useState({ key: windowKey, count: PAGE_SIZE });
+  const visibleCount = itemWindow.key === windowKey ? itemWindow.count : PAGE_SIZE;
+  const liveMore = !plannedOnly && hasMorePage;
+  const visibleItems = upcomingItems.slice(0, visibleCount);
+  const upcomingTotal = (plannedOnly ? 0 : listTotal) + plannedShown.length;
+  const moreToShow = view === 'upcoming'
+    ? visibleCount < upcomingItems.length || liveMore
+    : hasMorePage;
+  const showMore = () => {
+    if (view !== 'upcoming') { loadMore(); return; }
+    setItemWindow({ key: windowKey, count: visibleCount + PAGE_SIZE });
+    // Pressed after a failed page: the scroll no longer fetches by itself.
+    if (autoLoadPaused && visibleCount + PAGE_SIZE > upcomingItems.length && liveMore) loadMore();
+  };
+  // The observer calls the latest showMore without being rebuilt every render.
+  const showMoreRef = useRef(showMore);
+  useEffect(() => { showMoreRef.current = showMore; });
+
+  // The window ran past the loaded cards: fetch the next live page.
+  useEffect(() => {
+    if (view !== 'upcoming' || !liveMore || loadingMore || autoLoadPaused) return;
+    if (visibleCount > upcomingItems.length) loadMore();
+  }, [view, liveMore, loadingMore, autoLoadPaused, visibleCount, upcomingItems.length, loadMore]);
+
+  // Reaching the end of the list shows the next window. Re-created after each
+  // step (`visibleCount`, `loadingMore`): an observer only fires on a CHANGE,
+  // so a short step that leaves the sentinel on screen would otherwise never
+  // ask for more — a fresh observer reports its current state straight away.
+  useEffect(() => {
+    if (!sentinel || !moreToShow || loadingMore || autoLoadPaused || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => { if (entries.some((e) => e.isIntersecting)) showMoreRef.current(); },
+      { rootMargin: "150px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [sentinel, moreToShow, loadingMore, autoLoadPaused, visibleCount]);
 
   // Every schedule either list mentions — live games' (from the server, scope
   // wide) and planned ones' — for the schedule filter and the live cards' badge.
@@ -2052,7 +2097,7 @@ export default function OrganiserGamesBoard({ view }: { view: GamesView }) {
           ) : (
             <>
             <div className="games-list" style={refiltering ? { opacity: 0.55, transition: "opacity .15s" } : undefined} aria-busy={refiltering}>
-              {upcomingItems.map((item) => {
+              {visibleItems.map((item) => {
                 if (item.kind === 'planned') {
                   const p = item.planned;
                   const menuKey = `planned-${p.occurrenceId}`;
@@ -2112,16 +2157,16 @@ export default function OrganiserGamesBoard({ view }: { view: GamesView }) {
                 );
               })}
           </div>
-            {/* Scrolling to here fetches the next page. The button is the
-                fallback for keyboard users and for anything without
-                IntersectionObserver. Planned-only has no live pages to load. */}
-            {hasMorePage && !plannedOnly && (
+            {/* Scrolling to here shows the next 10 cards, live and planned
+                together. The button is the fallback for keyboard users and
+                for anything without IntersectionObserver. */}
+            {moreToShow && (
               <div className="kk-load-more" ref={sentinelRef}>
-                <button type="button" className="kk-load-more-btn" onClick={loadMore} disabled={loadingMore}>
+                <button type="button" className="kk-load-more-btn" onClick={showMore} disabled={loadingMore}>
                   {loadingMore ? "Loading…" : "Show more events"}
                 </button>
                 <span className="kk-load-more-count" aria-live="polite">
-                  {shownGames.length} of {listTotal}
+                  {visibleItems.length} of {upcomingTotal}
                 </span>
               </div>
             )}
