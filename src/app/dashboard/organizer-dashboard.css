@@ -2215,6 +2215,26 @@
 }
 .op-discord-choice.on { border-color: #5865F2; background: rgba(88,101,242,0.12); }
 .op-discord-choice:disabled { cursor: not-allowed; }
+/* First-time setup: the three steps (DiscordCard) */
+.op-discord-choices.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.op-discord-steps { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.op-discord-steps li { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; opacity: 0.6; }
+.op-discord-steps li.on { opacity: 1; border-color: #5865F2; background: rgba(88,101,242,0.08); }
+.op-discord-steps li.done { opacity: 0.8; }
+.op-discord-step-head { display: flex; align-items: center; gap: 10px; }
+.op-discord-step-num {
+  width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center;
+  justify-content: center; font-size: 12px; font-weight: 700; background: rgba(88,101,242,0.25); color: #fff;
+}
+.op-discord-steps li.done .op-discord-step-num { background: rgba(74,222,128,0.25); color: #86efac; }
+.op-discord-step-body { margin: 8px 0 2px 32px; }
+.op-discord-step-body .op-discord-actions { margin-top: 10px; }
+.op-discord-step-body .op-discord-section { margin-top: 0; }
+.op-discord-link {
+  background: none; border: none; padding: 0; margin-top: 12px; color: #8b95f9; font-size: 12px;
+  cursor: pointer; text-decoration: underline;
+}
 @media (max-width: 640px) {
-  .op-discord-choices { grid-template-columns: 1fr; }
+  .op-discord-choices, .op-discord-choices.two { grid-template-columns: 1fr; }
+  .op-discord-step-body { margin-left: 0; }
 }
