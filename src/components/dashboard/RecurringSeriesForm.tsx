@@ -97,7 +97,7 @@ export function RecurringSeriesForm({ series, pivotOccurrenceId, onClose, onSave
   const [format, setFormat] = useState<Format>((d?.format as Format) ?? "6v6");
   const [durationMins, setDurationMins] = useState(d?.durationMins ?? 60);
   const [reportingMins, setReportingMins] = useState(d?.reportingMinsBeforeGame ?? 30);
-  const [cutoffHours, setCutoffHours] = useState(d?.cutoffHoursBeforeGame ?? 2);
+  const [cutoffHours, setCutoffHours] = useState(d?.cutoffHoursBeforeGame ?? 0);
   const [feeInRs, setFeeInRs] = useState(d?.feeInPaise != null ? String(d.feeInPaise / 100) : "");
   const [backoutFeeInRs, setBackoutFeeInRs] = useState(d?.backoutFeeInPaise ? String(d.backoutFeeInPaise / 100) : "");
   const [backoutPolicy, setBackoutPolicy] = useState(() => fromStored(d?.backoutPolicy));
@@ -198,7 +198,7 @@ export function RecurringSeriesForm({ series, pivotOccurrenceId, onClose, onSave
     setTimeOfDay(t.defaultTimeOfDay ?? "18:00");
     setDurationMins(t.durationMins ?? 60);
     setReportingMins(t.reportingMinsBeforeGame ?? 30);
-    setCutoffHours(t.cutoffHoursBeforeGame ?? 2);
+    setCutoffHours(t.cutoffHoursBeforeGame ?? 0);
     setFeeInRs(String((t.feeInPaise ?? 0) / 100));
     setBackoutFeeInRs(t.backoutFeeInPaise ? String(t.backoutFeeInPaise / 100) : "");
     setBackoutPolicy(fromStored(t.backoutPolicy));
