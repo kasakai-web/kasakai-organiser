@@ -169,7 +169,7 @@ export const templateToLastEventShape = (t: Template, dateYMD: string) => {
     feeInPaise: t.feeInPaise ?? 0,
     backoutFeeInPaise: t.backoutFeeInPaise ?? 0,
     backoutPolicy: t.backoutPolicy ?? null,
-    cutoffHoursBeforeGame: t.cutoffHoursBeforeGame ?? 2,
+    cutoffHoursBeforeGame: t.cutoffHoursBeforeGame ?? 0,
     reportingMinsBeforeGame: t.reportingMinsBeforeGame ?? 30,
     minPlayers: t.minPlayers || 0,
     totalSlots: t.totalSlots || 0,
