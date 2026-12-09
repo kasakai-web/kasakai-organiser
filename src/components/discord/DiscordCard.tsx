@@ -35,6 +35,7 @@ const RESULTS: Record<string, { tone: "ok" | "warn" | "error"; text: string }> =
   connected_no_join: { tone: "warn", text: "Discord is linked and your forum is ready, but we couldn't add you to the KasaKai server. See below." },
   denied: { tone: "warn", text: "Discord wasn't connected: you cancelled on Discord." },
   taken: { tone: "error", text: "That Discord account is already linked to another KasaKai organiser." },
+  suspended: { tone: "error", text: "Your KasaKai account is suspended, so Discord can't be connected. Please contact KasaKai." },
   expired: { tone: "error", text: "That Discord link expired or was already used. Please try again." },
   error: { tone: "error", text: "Something went wrong connecting Discord. Please try again." },
 };
