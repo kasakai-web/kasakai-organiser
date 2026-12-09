@@ -275,7 +275,7 @@ function GameCard({game,variant = "upcoming",isMenuOpen,onToggleMenu,onPlayers,o
   }, [isMenuOpen]);
 
   return (
-    <div className={`game-card ${status.className}`}>
+    <div className={`game-card ${status.className}`} data-game-id={game._id}>
       <div className={`status-bar ${status.className}`} />
 
       <div className="game-left">

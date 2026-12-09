@@ -7,7 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { EditEventModal } from "@/components/dashboard/EditEventModal";
 import { PlayerDetailsModal } from "@/components/dashboard/PlayerDetailsModal";
 import { PostGameModal } from "@/components/dashboard/PostGameModal";
-import { LifecycleAlertModal } from "@/components/dashboard/LifecycleAlertModal";
+import { LifecycleAlertModal, undismissAlerts } from "@/components/dashboard/LifecycleAlertModal";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import { Toast, useToast } from "@/components/ui/Toast";
 import { buildApiUrl, clearSession, getSession, resolveImageUrl } from "@/utils/api";
@@ -234,6 +234,17 @@ export default function OrganiserGamesBoard({ view }: { view: GamesView }) {
     if (view === 'past' && wanted && POST_GAME_GROUPS.some((g) => g.key === wanted)) setPostGameFilter(wanted);
   }, [view]);
 
+  // ?game=<id>: the Discord card's button. Read once (and stripped from the
+  // address bar, so a reload does not re-open it); acted on once the list has
+  // loaded — see the effect after fetchGames.
+  const [focusGameId, setFocusGameId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const id = new URLSearchParams(window.location.search).get('game');
+    return id && /^[a-f0-9]{24}$/i.test(id) ? id : null;
+  });
+  // The game whose decision pop-up goes first (the one the link was for).
+  const [alertFirstId, setAlertFirstId] = useState<string | null>(null);
+
   // ── Server-side paging ────────────────────────────────────────────────────
   // Both views arrive a page at a time, so the filter bar is applied by the
   // server too — in the browser a search would only look through the pages
@@ -407,6 +418,60 @@ export default function OrganiserGamesBoard({ view }: { view: GamesView }) {
       isFetchingGamesRef.current = false;
     }
   }, [fetchWithLocalFallback, router, view, scopeUrl, setGames]);
+
+  // Opening the linked game, once the list is in:
+  //  - a decision waiting on it → its decision pop-up, first, even if it was
+  //    dismissed earlier this session;
+  //  - an undecided past game → scrolled to and outlined: its card holds
+  //    Complete and Cancel;
+  //  - anything else → its players screen, fetched on its own when it is not
+  //    on a loaded page.
+  useEffect(() => {
+    if (!focusGameId || loading) return;
+    const id = focusGameId;
+    let cancelled = false;
+    (async () => {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('game')) {
+        url.searchParams.delete('game');
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      }
+      const deciding = (alertGames || []).some((a) => a._id === id && a.lifecycle?.pendingDecision?.options?.length);
+      if (deciding) {
+        undismissAlerts(id);
+        setAlertFirstId(id);
+        setFocusGameId(null);
+        return;
+      }
+      const card = document.querySelector<HTMLElement>(`[data-game-id="${id}"]`);
+      if (view === 'past' && card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.add('game-card--focus');
+        setTimeout(() => card.classList.remove('game-card--focus'), 4000);
+        setFocusGameId(null);
+        return;
+      }
+      let game = games.find((g) => g._id === id);
+      if (!game) {
+        const { token } = getSession();
+        const res = await fetchWithLocalFallback(
+          buildApiUrl(`/api/v1/games/organisers/my-games?scope=${view}&page=1&limit=1&game=${id}`),
+          { headers: { Authorization: `Bearer ${token}` } },
+        ).catch(() => null);
+        const data = res && res.ok ? await res.json().catch(() => null) : null;
+        game = data?.data?.[0];
+      }
+      if (cancelled) return;
+      setFocusGameId(null);
+      if (game) {
+        setSelectedGame(game);
+        setShowPlayersModal(true);
+      } else {
+        showToast("error", "That game isn't here any more", "It may have been deleted, or you no longer run it.");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [focusGameId, loading, alertGames, games, view, fetchWithLocalFallback, showToast]);
 
   // Appends the next page.
   const hasMorePage = !!paging?.hasMore;
@@ -1137,7 +1202,11 @@ export default function OrganiserGamesBoard({ view }: { view: GamesView }) {
   // What the decision pop-up looks at: the server's alert games, with any that
   // are on screen taken from the page (the fresher copy after a patch).
   const loadedById = new Map(games.map((g) => [g._id, g]));
-  const lifecycleGames = alertGames ? alertGames.map((a) => loadedById.get(a._id) ?? a) : games;
+  const alertList = alertGames ? alertGames.map((a) => loadedById.get(a._id) ?? a) : games;
+  // The game a "Decide in portal" link opened goes first.
+  const lifecycleGames = alertFirstId
+    ? [...alertList.filter((g) => g._id === alertFirstId), ...alertList.filter((g) => g._id !== alertFirstId)]
+    : alertList;
 
   const clearFilters = () => { setSearchQuery(''); setFilterStatus('all'); setFilterFormat('all'); setFilterSeries('all'); setSortBy(defaultSort); setPostGameFilter('all'); };
 

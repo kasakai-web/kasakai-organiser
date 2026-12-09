@@ -790,3 +790,10 @@ background: rgb(255, 255, 0,0.15);
   background: rgba(248, 113, 113, 0.1);
   border-color: rgba(248, 113, 113, 0.35);
 }
+
+/* The game a deep link (?game=, the Discord button) opened: a brief outline. */
+.game-card.game-card--focus {
+  outline: 2px solid #e9b338;
+  outline-offset: 2px;
+  transition: outline-color 1.2s ease;
+}
