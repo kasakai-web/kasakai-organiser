@@ -18,7 +18,6 @@ import {
   timesProblems,
   timingsOf,
   type GameTimes,
-  type TestFlag,
   type TestSettings,
 } from "@/utils/testTools";
 
@@ -36,7 +35,6 @@ type Props = {
   /** The times as the form holds them right now (for the preview). */
   times: GameTimes;
   now: Date;
-  flags: TestFlag[];
   testCode?: string;
 };
 
@@ -56,12 +54,11 @@ function Row({ label, hint, children }: { label: string; hint: string; children:
 }
 
 export function TestTimingsTab({
-  plan, onPlanChange, on, onToggle, anchor, onAnchorChange, onApplyNow, times, now, flags, testCode,
+  plan, onPlanChange, on, onToggle, anchor, onAnchorChange, onApplyNow, times, now, testCode,
 }: Props) {
   const waits = timingsOf(plan);
   const rows = timelineFrom(times, waits);
   const { errors, warnings } = timesProblems(times, waits, now);
-  const offFlags = flags.filter((f) => !f.on);
 
   const setField = (key: keyof TestSettings, raw: string) => {
     const n = raw === "" ? 0 : Math.max(0, Math.floor(Number(raw) || 0));
@@ -82,15 +79,6 @@ export function TestTimingsTab({
           </p>
         )}
       </div>
-
-      {offFlags.length > 0 && (
-        <div className="bg-[#2a1515] border border-[#4a2020] rounded-xl p-4 mb-6">
-          <p className="text-[#f2b8b8] text-sm leading-relaxed">
-            <span className="font-bold text-white">Switched off on this server:</span>{" "}
-            {offFlags.map((f) => f.name).join(", ")}. Those steps only log a DRY-RUN line, so a test of them will not do anything.
-          </p>
-        </div>
-      )}
 
       <label className="flex items-center gap-3 mb-6 cursor-pointer">
         <input type="checkbox" checked={on} onChange={(e) => onToggle(e.target.checked)} className="w-5 h-5 accent-[#c4f042]" />

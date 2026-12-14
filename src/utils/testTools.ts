@@ -25,12 +25,9 @@ export type TestSettings = TestTimings & {
   tickSeconds: number;
 };
 
-export type TestFlag = { name: string; on: boolean };
-
 export type TestStatus = {
   enabled: boolean;
   database?: string | null;
-  flags: TestFlag[];
   settings: TestSettings;
   tickChoices: number[];
   testAccounts: number;
@@ -59,7 +56,6 @@ export type GameControls = {
   jumps: JumpState[];
   testPlayers: TestPlayer[];
   testAccounts: number;
-  flags: TestFlag[];
 };
 
 // The defaults the backend falls back to — used only if the status call has no

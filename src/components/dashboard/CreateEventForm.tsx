@@ -1837,7 +1837,6 @@ export function CreateEventForm({ lastEvent, presetDate, onClose, onCreate, onSu
               onApplyNow={() => applyTestTimes(testPlan, new Date())}
               times={testTimes}
               now={testNow}
-              flags={testStatus?.flags || []}
               testCode={testStatus?.testCode}
             />
             {errors.testPlan && <FieldError>{errors.testPlan}</FieldError>}

@@ -106,7 +106,6 @@ export function TestControlsPanel({ gameId, onChanged }: { gameId: string; onCha
     } finally { setBusy(null); }
   };
 
-  const offFlags = (controls?.flags || []).filter((f) => !f.on);
   const timings = controls?.timings;
 
   return (
@@ -126,11 +125,6 @@ export function TestControlsPanel({ gameId, onChanged }: { gameId: string; onCha
               {controls?.hasTestTimings ? "This game runs on test timings" : "This game runs on production timings"}:
               {" "}last call {timings.lastCallMins} min before reporting · reminder {timings.reminderMins} min ·
               {" "}auto-complete {timings.autoCompleteMins} min · video {timings.videoWaitMins} min.
-            </p>
-          )}
-          {offFlags.length > 0 && (
-            <p style={{ margin: "0 0 8px", color: "#f87171" }}>
-              Off on this server: {offFlags.map((f) => f.name).join(", ")} — those steps only log DRY-RUN lines.
             </p>
           )}
 
