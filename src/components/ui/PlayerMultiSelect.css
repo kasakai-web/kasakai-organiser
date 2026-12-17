@@ -244,3 +244,79 @@
     font-size: 12px;
   }
 }
+
+/* ── Faces: a photo (or initials) beside every name, so the organiser picks
+   the right person rather than the right spelling. ── */
+.pms-face {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ddd;
+  font-weight: 700;
+  line-height: 1;
+}
+.pms-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.pms-chip { padding-left: 3px; }
+
+.pms-option { justify-content: flex-start; }
+.pms-option-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pms-option-detail {
+  font-size: 10.5px;
+  color: #777;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pms-searching {
+  padding: 8px 12px;
+  font-size: 11px;
+  color: #777;
+}
+
+.pms-face.zoomable { cursor: zoom-in; }
+.pms-face.zoomable:hover,
+.pms-face.zoomable:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.5); outline-offset: 1px; }
+
+/* Above the menu (4000), which stays open behind it. */
+.pms-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.85);
+  cursor: zoom-out;
+  outline: none;
+}
+.pms-zoom img {
+  max-width: min(92vw, 520px);
+  max-height: 75vh;
+  border-radius: 12px;
+  object-fit: contain;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.pms-zoom-name { color: #eee; font-size: 14px; font-weight: 600; }
+
+.pms-section {
+  padding: 8px 12px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #777;
+}

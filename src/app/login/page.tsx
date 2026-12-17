@@ -199,14 +199,6 @@ export default function LoginPage() {
             </div>
           </Link>
 
-          <div className="nav-links" aria-label="Login navigation">
-            <Link href="/" onClick={() => window.scrollTo(0, 0)}>Home</Link>
-            <a href="#" onClick={(event) => event.preventDefault()}>Organiser Login</a>
-          </div>
-
-          <div className="nav-actions">
-            <Link href="/" className="btn-login">Back Home</Link>
-          </div>
         </nav>
       </header>
 

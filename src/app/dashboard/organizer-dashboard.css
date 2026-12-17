@@ -2149,8 +2149,92 @@
 .pdm-empty-btn.primary { background: #c8ff3e; border-color: #c8ff3e; color: #0c0c0c; }
 .pdm-empty-btn:disabled { opacity: .6; cursor: wait; }
 
+/* ── PDM phone: the whole sheet scrolls as one ──────────────────────
+   On a desktop the header, banners, stats and tabs stay put above an
+   inner scrolling list. On a phone that leaves the list a sliver at the
+   bottom as soon as a banner shows (the "teams paused" one alone is
+   ~250px), so there the banners and stats scroll away with the list,
+   the tab bar pins to the top and Close pins to the bottom. */
+@media (max-width: 640px) {
+  .pdm-modal { overflow-y: auto; overscroll-behavior: contain; }
+  .pdm-modal > * { flex-shrink: 0; }
+  .pdm-modal .pdm-cards-scroll {
+    flex: none;
+    overflow: visible;
+    min-height: 40dvh;
+  }
+  .pdm-modal .pdm-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #101012;
+  }
+  .pdm-modal .modal-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    background: #101012;
+    padding: 10px 14px;
+  }
+}
+
 @media (max-width: 480px) {
   .pdm-tabs { padding: 0 8px; }
   .pdm-tab { padding: 10px 9px 9px; font-size: 12px; gap: 5px; }
   .pdm-tl-item { font-size: 12.5px; gap: 8px; }
+}
+
+/* ── Discord card (profile) ─────────────────────────────────────────────── */
+.op-discord-blurb { font-size: 13px; color: var(--white); line-height: 1.55; margin: 0 0 8px; }
+.op-discord-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.op-discord-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.op-discord-avatar { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; object-fit: cover; }
+.op-discord-avatar.placeholder { display: inline-flex; align-items: center; justify-content: center; background: rgba(88,101,242,0.18); font-size: 16px; }
+.op-discord-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.op-discord-btn {
+  background: #5865F2; color: #fff; border: none; border-radius: 6px; padding: 9px 16px;
+  font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block;
+}
+.op-discord-btn:hover:not(:disabled) { opacity: 0.9; }
+.op-discord-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.op-discord-danger {
+  background: transparent; border: 1px solid rgba(255,68,68,0.35); color: #ff6060; border-radius: 6px;
+  padding: 7px 14px; font-size: 12px; cursor: pointer;
+}
+.op-discord-danger:disabled { opacity: 0.5; cursor: not-allowed; }
+.op-discord-notice { border-radius: 8px; padding: 10px 14px; font-size: 13px; line-height: 1.5; margin-bottom: 14px; }
+.op-discord-notice .op-discord-actions { margin-top: 10px; }
+.op-discord-notice.ok { background: rgba(74,222,128,0.08); border: 1px solid rgba(74,222,128,0.3); color: #86efac; }
+.op-discord-notice.warn { background: rgba(250,204,21,0.08); border: 1px solid rgba(250,204,21,0.3); color: #fde68a; }
+.op-discord-notice.error { background: rgba(255,68,68,0.08); border: 1px solid rgba(255,68,68,0.3); color: #fca5a5; }
+.op-discord-section { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+.op-discord-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.op-discord-choice {
+  display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 8px;
+  border: 1px solid var(--border); background: rgba(255,255,255,0.02); cursor: pointer;
+}
+.op-discord-choice.on { border-color: #5865F2; background: rgba(88,101,242,0.12); }
+.op-discord-choice:disabled { cursor: not-allowed; }
+/* First-time setup: the three steps (DiscordCard) */
+.op-discord-choices.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.op-discord-steps { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.op-discord-steps li { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; opacity: 0.6; }
+.op-discord-steps li.on { opacity: 1; border-color: #5865F2; background: rgba(88,101,242,0.08); }
+.op-discord-steps li.done { opacity: 0.8; }
+.op-discord-step-head { display: flex; align-items: center; gap: 10px; }
+.op-discord-step-num {
+  width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center;
+  justify-content: center; font-size: 12px; font-weight: 700; background: rgba(88,101,242,0.25); color: #fff;
+}
+.op-discord-steps li.done .op-discord-step-num { background: rgba(74,222,128,0.25); color: #86efac; }
+.op-discord-step-body { margin: 8px 0 2px 32px; }
+.op-discord-step-body .op-discord-actions { margin-top: 10px; }
+.op-discord-step-body .op-discord-section { margin-top: 0; }
+.op-discord-link {
+  background: none; border: none; padding: 0; margin-top: 12px; color: #8b95f9; font-size: 12px;
+  cursor: pointer; text-decoration: underline;
+}
+@media (max-width: 640px) {
+  .op-discord-choices, .op-discord-choices.two { grid-template-columns: 1fr; }
+  .op-discord-step-body { margin-left: 0; }
 }

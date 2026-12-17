@@ -16,6 +16,7 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { NavBtn } from "@/components/ui/NavBtn";
 import { SuccessPopup } from "@/components/ui/SuccessPopup";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
+import { DiscordCard } from "@/components/discord/DiscordCard";
 
 
 type OrganiserProfile = {
@@ -816,6 +817,9 @@ export default function OrganiserProfilePage() {
               );
             })}
           </div>
+
+          {/* Discord — its own saves; nothing here goes through the form's Save */}
+          <DiscordCard />
 
           {/* Player Stats — used when organiser plays in their own game */}
           <div className="op-card">

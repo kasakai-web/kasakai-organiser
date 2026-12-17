@@ -33,6 +33,14 @@ function saveDismissed(keys: Set<string>) {
   try { window.sessionStorage.setItem(DISMISS_STORE, JSON.stringify([...keys])); } catch { /* ignore */ }
 }
 
+/** Forget this session's dismissals of one game's alerts, so it can show again
+ *  (the Discord card's "Decide in portal" button opening that game). */
+export function undismissAlerts(gameId: string) {
+  const keys = loadDismissed();
+  for (const k of [...keys]) if (k.startsWith(`${gameId}|`)) keys.delete(k);
+  saveDismissed(keys);
+}
+
 const activeCount = (g: any) =>
   (g.registrations || []).filter(
     (r: any) => !r.backedOutAt && !r.removedAt && !["refunded", "forfeited"].includes(r.paymentStatus) && !r.optedOut

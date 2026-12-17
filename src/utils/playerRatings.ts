@@ -99,6 +99,23 @@ export const fetchRoster = async (query: RosterQuery = {}): Promise<RosterPage> 
   return data.data as RosterPage;
 };
 
+/** Someone who has played in the same games as a player — the pairing picker's list. */
+export interface Teammate {
+  id: string;
+  name: string;
+  profileImage: string | null;
+  phoneLast4: string | null;
+  gamesTogether: number;
+  lastPlayedAt: string | null;
+}
+
+// Who has played alongside this player, most games together first — counted
+// over this organiser's own games only (the server guarantees that).
+export const fetchTeammates = async (playerId: string): Promise<Teammate[]> => {
+  const data = await authFetch(`/api/v1/games/organisers/player-ratings/${playerId}/teammates`);
+  return (data.data?.players ?? []) as Teammate[];
+};
+
 export const saveRating = async (
   playerId: string,
   patch: RatingPatch
