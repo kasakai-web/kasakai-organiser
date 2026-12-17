@@ -873,6 +873,9 @@ export default function OrganiserProfilePage() {
             <button type="submit" className="op-save-btn" disabled={saving}>
               {saving ? "Saving…" : "Save Changes"}
             </button>
+            <button type="button" className="op-delete-btn" onClick={() => setShowDeleteInfo(true)} disabled={saving}>
+              Delete Account
+            </button>
             <button
               type="button"
               className="op-logout-btn"
@@ -880,12 +883,6 @@ export default function OrganiserProfilePage() {
               disabled={saving}
             >
               Logout
-            </button>
-          </div>
-
-          <div className="op-danger-zone">
-            <button type="button" className="op-delete-link" onClick={() => setShowDeleteInfo(true)}>
-              Delete account
             </button>
           </div>
         </form>
