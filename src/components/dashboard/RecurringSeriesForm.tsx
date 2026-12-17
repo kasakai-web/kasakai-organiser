@@ -17,8 +17,9 @@ import {
   createSeries, updateSeries, previewSchedule,
   WEEKDAYS, WEEKDAYS_LONG, todayIST, prettyDate, prettyClock, turfIdOf,
   TITLE_TOKENS, TITLE_PATTERN_PRESETS,
-  type RecurringSeries, type Freq, type EndMode, type SchedulePreview, type EditScope,
+  type RecurringSeries, type Freq, type EndMode, type SchedulePreview, type EditScope, type SeriesCoOrganiser,
 } from "@/utils/recurring";
+import { SeriesCoOrganisersField, coOrganiserIdOf } from "@/components/dashboard/SeriesCoOrganisersField";
 import { fromStored, toPayload, describeForOrganiser, WINDOW_CHOICES, GRACE_CHOICES, choicesWith, switchUnit, clampPercent, type BackoutPolicy, type FeeUnit } from "@/utils/backoutPolicy";
 import { hostSlotsFromStored, hostSlotsToPayload, hostSlotsError, type HostSlotsForm } from "@/utils/hosts";
 import { AUTO_CANCEL_LABEL, AUTO_CONFIRM_LABEL, autoCancelHelper, autoConfirmHelper } from "@/utils/autoConfirm";
@@ -135,6 +136,7 @@ export function RecurringSeriesForm({ series, pivotOccurrenceId, onClose, onSave
     }
     setCustomChecks(on);
   };
+  const [coOrganisers, setCoOrganisers] = useState<SeriesCoOrganiser[]>(d?.coOrganisers ?? []);
 
   const [notifyOnCreate, setNotifyOnCreate] = useState(series?.notifyOrganiser?.onCreate ?? true);
   const [notifyOnChange, setNotifyOnChange] = useState(series?.notifyOrganiser?.onChange ?? true);
@@ -269,6 +271,7 @@ export function RecurringSeriesForm({ series, pivotOccurrenceId, onClose, onSave
       // Sent as null when off so switching back to automatic actually clears them.
       firstCheckTime: customChecks ? firstCheckTime : null,
       secondCheckTime: customChecks ? secondCheckTime : null,
+      coOrganisers: coOrganisers.map((c) => ({ organiser: coOrganiserIdOf(c), permission: c.permission })),
     },
   }), [
     name, freq, interval, weekdays, monthlyMode, dayOfMonth, nth, nthWeekday, timeOfDay,
@@ -278,6 +281,7 @@ export function RecurringSeriesForm({ series, pivotOccurrenceId, onClose, onSave
     reportingMins, cutoffHours, feeInRs, backoutFeeInRs, backoutPolicy, minPlayers, totalSlots,
     organiserIsPlaying, acceptsPasses, autoTeamDistribution, autoSos, hostSlots, earlyBird, automationEnabled, autoConfirmOnMin,
     customChecks, firstCheckTime, secondCheckTime,
+    coOrganisers,
   ]);
 
   // Debounced preview. Every keystroke in the rule would otherwise be a request,
@@ -816,6 +820,17 @@ export function RecurringSeriesForm({ series, pivotOccurrenceId, onClose, onSave
               organiserIsPlaying={organiserIsPlaying}
             />
             {errors.hosts && <div className="field-error">{errors.hosts}</div>}
+          </div>
+
+          {/* ── Co-organisers ──────────────────────────────────────── */}
+          <div className="form-section">
+            <h3 className="section-title">Co-organisers</h3>
+            <SeriesCoOrganisersField value={coOrganisers} onChange={setCoOrganisers} />
+            <div className="field-hint">
+              Every game this schedule creates starts with these co-organisers, and its upcoming
+              games pick up any change when you save. <strong>Edit</strong> gives full control of
+              those games; <strong>View</strong> is read-only. The schedule itself stays yours to edit.
+            </div>
           </div>
 
           {/* ── Early-bird pricing ─────────────────────────────────── */}

@@ -62,6 +62,22 @@ export interface SeriesGameDefaults {
   autoConfirmOnMin?: boolean;
   firstCheckTime?: string | null;
   secondCheckTime?: string | null;
+  /** Co-organisers every game this series makes starts with. Populated on reads. */
+  coOrganisers?: SeriesCoOrganiser[];
+}
+
+export interface SeriesCoOrganiserPerson {
+  _id: string;
+  name: string;
+  phone?: string;
+  email?: string;
+  profileImage?: string;
+}
+
+export interface SeriesCoOrganiser {
+  /** Populated on reads; the form sends the id back. */
+  organiser: SeriesCoOrganiserPerson | string;
+  permission: "view" | "edit";
 }
 
 export interface BlackoutRange {
