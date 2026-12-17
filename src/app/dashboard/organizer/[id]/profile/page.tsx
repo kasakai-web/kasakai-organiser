@@ -70,8 +70,7 @@ export default function OrganiserProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [overallRating, setOverallRating] = useState<number | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0);
+  const [showDeleteInfo, setShowDeleteInfo] = useState(false);
   const [error, setError] = useState("");
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -430,38 +429,6 @@ export default function OrganiserProfilePage() {
     }
   };
 
-  const handleDeleteProfile = async () => {
-    const { token } = getSession();
-    if (!token) {
-      clearSessionAndExit();
-      return;
-    }
-
-    setDeleting(true);
-    try {
-      const res = await fetch(buildApiUrl("/api/v1/organisers/me"), {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (res.status === 401 || res.status === 403) {
-        clearSessionAndExit();
-        return;
-      }
-
-      const data = await parseApiResponse(res);
-      if (!res.ok || !data.success) {
-        alert(data.message || `Failed with HTTP ${res.status}`);
-        setDeleting(false);
-        return;
-      }
-
-      clearSessionAndExit();
-    } catch (e) {
-      alert("Failed to delete profile");
-      setDeleting(false);
-    }
-  };
 
   if (loading) {
     return (
@@ -512,15 +479,16 @@ export default function OrganiserProfilePage() {
         onCancel={() => setShowLogoutConfirm(false)}
       />
 
+      {/* Closing an organiser account is done by KasaKai, not self-serve: their
+          upcoming games and the players booked into them must be settled first. */}
       <ConfirmationModal
-        open={deleteStep === 1}
+        open={showDeleteInfo}
         title="Delete Account"
-        message="Are you sure you want to permanently delete your organiser account? This action cannot be undone and all your game data will be lost."
-        confirmLabel="Yes, Delete Account"
-        cancelLabel="Cancel"
-        loading={deleting}
-        onConfirm={handleDeleteProfile}
-        onCancel={() => setDeleteStep(0)}
+        message="Organiser accounts are closed by the KasaKai team, so your upcoming games and the players booked into them are looked after first. Write to support@kasakai.in from your registered email and we'll take care of it."
+        confirmLabel="Email support"
+        cancelLabel="Close"
+        onConfirm={() => { setShowDeleteInfo(false); window.location.href = "mailto:support@kasakai.in?subject=Close%20my%20organiser%20account"; }}
+        onCancel={() => setShowDeleteInfo(false)}
       />
 
       {loading && (
@@ -673,7 +641,7 @@ export default function OrganiserProfilePage() {
           </div>
 
           {/* Hero save */}
-          <button type="submit" form="op-profile-form" className="op-hero-save" disabled={saving || deleting}>
+          <button type="submit" form="op-profile-form" className="op-hero-save" disabled={saving}>
             {saving ? "Saving…" : "Save Changes"}
           </button>
         </div>
@@ -902,19 +870,22 @@ export default function OrganiserProfilePage() {
           </div>
 
           <div className="op-actions">
-            <button type="submit" className="op-save-btn" disabled={saving || deleting}>
+            <button type="submit" className="op-save-btn" disabled={saving}>
               {saving ? "Saving…" : "Save Changes"}
             </button>
             <button
               type="button"
               className="op-logout-btn"
               onClick={() => setShowLogoutConfirm(true)}
-              disabled={saving || deleting}
+              disabled={saving}
             >
               Logout
             </button>
-            <button type="button" className="op-delete-btn" onClick={() => setDeleteStep(1)} disabled={saving || deleting}>
-              Delete Account
+          </div>
+
+          <div className="op-danger-zone">
+            <button type="button" className="op-delete-link" onClick={() => setShowDeleteInfo(true)}>
+              Delete account
             </button>
           </div>
         </form>

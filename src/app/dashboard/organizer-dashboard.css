@@ -1580,24 +1580,43 @@
 .op-save-btn:hover:not(:disabled) { opacity: 0.88; transform: translateY(-1px); }
 .op-save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.op-delete-btn {
+.op-logout-btn {
   background: transparent;
-  border: 1px solid rgba(255,68,68,0.35);
-  color: #ff6060;
+  border: 1px solid rgba(255,255,255,0.22);
+  color: var(--white, #fff);
+  font-weight: 700;
   font-size: 13px;
   font-family: var(--mono, monospace);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  padding: 11px 20px;
+  padding: 11px 24px;
   border-radius: 6px;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
 }
-.op-delete-btn:hover:not(:disabled) {
-  background: rgba(255,68,68,0.08);
-  border-color: rgba(255,68,68,0.6);
+.op-logout-btn:hover:not(:disabled) {
+  background: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.4);
 }
-.op-delete-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.op-logout-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Deleting the account is rare and permanent: a quiet link, apart from the actions. */
+.op-danger-zone {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border, #222);
+  text-align: center;
+}
+.op-delete-link {
+  background: none;
+  border: none;
+  padding: 4px;
+  color: var(--muted, #888);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.op-delete-link:hover { color: #ff6060; }
 
 /* Responsive */
 @media (max-width: 680px) {
@@ -1607,7 +1626,7 @@
   .op-grid { grid-template-columns: 1fr; }
   .op-status-grid { grid-template-columns: 1fr; }
   .op-actions { flex-direction: column-reverse; }
-  .op-save-btn, .op-delete-btn { width: 100%; text-align: center; }
+  .op-save-btn, .op-logout-btn { width: 100%; text-align: center; }
   .op-card { padding: 16px; }
 }
 
